@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Generador de Código de Activación</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body { font-family: Arial, sans-serif; background:#f2f2f2; padding:20px; }
+.container { max-width: 420px; margin:auto; background:#fff; padding:20px; border-radius:10px; }
+h2 { text-align:center; margin: 0 0 10px 0; }
+label { display:block; margin-top: 12px; }
+input, button, textarea { width:100%; padding:10px; margin-top:6px; font-size:16px; box-sizing:border-box; }
+button { background:#2e86de; color:#fff; border:none; border-radius:6px; margin-top:12px; }
+.copy { background:#27ae60; }
+textarea { resize:none; height: 60px; font-weight: bold; text-align:center; }
+.small { font-size: 13px; color:#444; margin-top:10px; }
+</style>
+</head>
+
+<body>
+<div class="container">
+  <h2>Generador de Activación</h2>
+
+  <label>Legajo (6 dígitos)</label>
+  <input type="text" id="legajo" maxlength="6" placeholder="Ej: 745261" inputmode="numeric">
+
+  <button onclick="generar()">Generar código</button>
+  <button class="copy" onclick="copiar()">Copiar código</button>
+
+  <label>Código</label>
+  <textarea id="resultado" readonly placeholder="Acá aparece el código..."></textarea>
+
+  <div class="small">
+    Si el botón Copiar falla: mantené apretado el código, “Seleccionar todo” → “Copiar”.
+  </div>
+</div>
+
+<script>
+const SEMILLA = 6121936;
+const FECHA_BASE = new Date(1967, 4, 21); // 21/05/1967
+
+function normalizarLegajo(l) {
+  return String(l || "").replace(/\D/g, "").padStart(6, "0").substring(0, 6);
+}
+function reverseText(s){ return s.split("").reverse().join(""); }
+function legajoProcesado(legajo){
+  const rev = reverseText(legajo);
+  return rev[0] + rev[2] + rev[4];
+}
+function fechaProcesada(fecha){
+  const diff = Math.floor((fecha - FECHA_BASE) / 86400000);
+  const num = ((diff % 1000) + 1000) % 1000; // por si da negativo alguna vez
+  return String(num).padStart(3, "0");
+}
+
+function generar() {
+  let legajo = normalizarLegajo(document.getElementById("legajo").value);
+  if (legajo.length !== 6) { alert("Legajo inválido"); return; }
+
+  const hoy = new Date();
+  const legPart = legajoProcesado(legajo);
+  const datePart = fechaProcesada(hoy);
+
+  const base = parseInt(legPart, 10) + parseInt(datePart, 10) + SEMILLA;
+  const baseStr = String(base).padStart(7, "0").slice(-7);
+
+  const num4 = baseStr[0] + baseStr[2] + baseStr[4] + baseStr[6];
+
+  const r  = base % 26;
+  const r2 = (r + 3) % 26;
+  const r3 = (r + 23) % 26;
+
+  const letras =
+    String.fromCharCode(65 + r) +
+    String.fromCharCode(65 + r2) +
+    String.fromCharCode(65 + r3);
+
+  const codigo = `${legPart}-${datePart}-${letras}-${num4}`;
+
+  const ta = document.getElementById("resultado");
+  ta.value = codigo;
+  // Selecciona automáticamente para facilitar copiar manual si hiciera falta
+  ta.focus();
+  ta.select();
+}
+
+async function copiar() {
+  const ta = document.getElementById("resultado");
+  const texto = (ta.value || "").trim();
+  if (!texto) { alert("Primero generá un código"); return; }
+
+  // 1) Método “viejo” (funciona mejor en file:// y Android)
+  try {
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    const ok = document.execCommand("copy");
+    if (ok) { alert("Copiado al portapapeles"); return; }
+  } catch (e) { /* seguimos */ }
+
+  // 2) Método moderno (a veces falla en file://)
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(texto);
+      alert("Copiado al portapapeles");
+      return;
+    }
+  } catch (e) { /* seguimos */ }
+
+  // 3) Plan C: forzamos que quede seleccionado para copiar a mano
+  ta.focus();
+  ta.select();
+  alert("No pude copiar automático. El código quedó seleccionado: mantené apretado y tocá 'Copiar'.");
+}
+</script>
+</body>
+</html>
